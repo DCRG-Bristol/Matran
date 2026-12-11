@@ -79,17 +79,29 @@ classdef CBAR < mni.printing.cards.BaseCard
             if bComment %Comments by standard
                 mni.printing.bdf.writeComment([obj.Name 'card'],fid)
             end
+            % offsets that were not given are left blank
+            Wa = obj.Wa;
+            Wb = obj.Wb;
+            if isempty(Wa)
+                Wa = nan(3,1);
+            end
+            if isempty(Wb)
+                Wb = nan(3,1);
+            end
             if isempty(obj.G0)
+                if isempty(obj.X)
+                    error('mni:CBAR:NoOrientation','CBAR %g needs an orientation, either G0 or X.',obj.EID);
+                end
                 data = [{obj.EID},{obj.PID},{obj.GA},{obj.GB},...
                 {obj.X(1)},{obj.X(2)},{obj.X(3)},{obj.OFFST},...
-                {obj.PA},{obj.PB},{obj.Wa(1)},{obj.Wa(2)},{obj.Wa(3)},...
-                {obj.Wb(1)},{obj.Wb(2)},{obj.Wb(3)}];
+                {obj.PA},{obj.PB},{Wa(1)},{Wa(2)},{Wa(3)},...
+                {Wb(1)},{Wb(2)},{Wb(3)}];
                 format = 'iiiirrrsiirrrrrr';
             else
                 data = [{obj.EID},{obj.PID},{obj.GA},{obj.GB},...
                 {obj.G0},{obj.OFFST},{obj.PA},{obj.PB},...
-                {obj.Wa(1)},{obj.Wa(2)},{obj.Wa(3)},...
-                {obj.Wb(1)},{obj.Wb(2)},{obj.Wb(3)}];
+                {Wa(1)},{Wa(2)},{Wa(3)},...
+                {Wb(1)},{Wb(2)},{Wb(3)}];
                 format = 'iiiiibbsiirrrrrr';
             end
             obj.fprint_nas(fid,format,data);

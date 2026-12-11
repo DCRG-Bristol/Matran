@@ -7,6 +7,7 @@ and this project adheres to [Explicit Versioning](https://github.com/exadra37-ve
 
 ## [Unreleased]
 ### Added
+- `version.txt` now holds the package name on line 2 (for `pim`), tests for the cards in `tests`, and GitHub workflows to test every PR, bump the version (opening a PR) and tag and release, noting what the release was tested with.
 - Added DIVERG and EIGC cards + HDF5 read function for divergnce results
 - Added DELAY card, selectively print DMIG header
 - CONM1 Mass
@@ -18,6 +19,7 @@ and this project adheres to [Explicit Versioning](https://github.com/exadra37-ve
 ### Deprecated
 ### Removed
 ### Fixed
+- CBAR could not be written unless both the `Wa` and `Wb` offsets were given (`Index exceeds array bounds`); missing offsets are now left blank, and a CBAR with neither `G0` nor `X` gives a clear error.
 - INCLUDE filepaths not correctly resolved if "spaces" in the filename
 - Reading multi-line 'INCLUDE' statements in bulk data now more robust
 - TABRND1 class constructor method now correctly named

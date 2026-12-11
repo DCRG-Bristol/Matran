@@ -7,8 +7,9 @@ A collection of functions and classes for:
 
 ## Getting Started
 - Either clone or download the repository
-- add the folder tbx to the path or instal with the Matlab Pacakge Manager (mpm)
-    - mpm install ads -u <INSTALL_DIR> --local -e --force
+- Install with [pim](https://github.com/DCRG-Bristol/pim): `pim install -u https://github.com/DCRG-Bristol/matran.git`
+    - or, to work on a local clone: `pim install -u <path/to/matran> --local -e`
+- Or add the folder `tbx` to the path.
 - have a look at the examples in the 'Examples' folder to get a flavour of what you can currently do.
 
 ### Prerequisites

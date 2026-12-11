@@ -1,0 +1,111 @@
+name: Increment Version
+
+# Run from the Actions tab on the branch you want to release.
+# Bumps line 1 of version.txt, commits it to that branch and opens a PR to master.
+#
+# GitHub does not start workflows from pushes / PRs made with GITHUB_TOKEN, so the last step of this
+# workflow starts the CI workflow on the branch by hand (workflow_dispatch is the one trigger that is
+# allowed). Its checks then show up on the bump commit and on the PR.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_type:
+        description: 'Version increment type'
+        required: true
+        default: 'patch'
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  increment-version:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BRANCH: ${{ github.ref_name }}
+      VERSION_TYPE: ${{ inputs.version_type }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configure Git author
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Get current version
+        id: current_version
+        run: |
+          # the version is the first line of version.txt (the second line is the package name for pim)
+          CURRENT_VERSION=$(head -n 1 version.txt | tr -d '\r\n ')
+          if [[ ! $CURRENT_VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid version on line 1 of version.txt: '$CURRENT_VERSION' (expected X.Y.Z)" >&2
+            exit 1
+          fi
+          echo "current=$CURRENT_VERSION" >> "$GITHUB_OUTPUT"
+          echo "Current version: $CURRENT_VERSION"
+
+      - name: Calculate new version
+        id: new_version
+        env:
+          CURRENT: ${{ steps.current_version.outputs.current }}
+        run: |
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$CURRENT"
+          case "$VERSION_TYPE" in
+            major) MAJOR=$((MAJOR + 1)); MINOR=0; PATCH=0 ;;
+            minor) MINOR=$((MINOR + 1)); PATCH=0 ;;
+            patch) PATCH=$((PATCH + 1)) ;;
+            *) echo "Unknown version type '$VERSION_TYPE'" >&2; exit 1 ;;
+          esac
+          NEW_VERSION="$MAJOR.$MINOR.$PATCH"
+          echo "new=$NEW_VERSION" >> "$GITHUB_OUTPUT"
+          echo "New version: $NEW_VERSION"
+
+      - name: Update version.txt and commit to current branch
+        env:
+          NEW: ${{ steps.new_version.outputs.new }}
+        run: |
+          # only replace the version on line 1: keeps the package name on line 2 and the line endings
+          perl -pi -e 's/^\d+\.\d+\.\d+/$ENV{NEW}/ if $. == 1' version.txt
+          git add version.txt
+          git commit -m "Bump version to $NEW"
+          git push origin "$BRANCH"
+
+      - name: Create Pull Request to master
+        if: github.ref_name != 'master'
+        env:
+          CURRENT: ${{ steps.current_version.outputs.current }}
+          NEW: ${{ steps.new_version.outputs.new }}
+        run: |
+          EXISTING=$(gh pr list --head "$BRANCH" --base master --state open --json number --jq 'length')
+          if [ "$EXISTING" != "0" ]; then
+            echo "A pull request from $BRANCH to master is already open: the version bump has been added to it."
+            exit 0
+          fi
+          gh pr create --base master --head "$BRANCH" \
+            --title "Release $NEW" \
+            --body "## Release $NEW
+
+          Version bump from \`$CURRENT\` to \`$NEW\` ($VERSION_TYPE) on branch \`$BRANCH\`.
+
+          Once this PR is merged, the tag and release workflow will create the tag \`v$NEW\` and a GitHub release with generated notes."
+
+      - name: Run the CI checks on the bump commit
+        if: github.ref_name != 'master'
+        # GitHub only allows a workflow to be started by hand once ci.yml exists on the default branch
+        run: |
+          gh workflow run ci.yml --ref "$BRANCH" || echo "::warning::Could not start ci.yml (it must exist on the default branch first). Run it from the Actions tab, or close and reopen the PR."
+
+      - name: Already on master
+        if: github.ref_name == 'master'
+        run: echo "Version updated directly on master. The tag and release workflow runs on the push."
